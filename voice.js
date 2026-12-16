@@ -21,7 +21,9 @@ function setRecUI(on, label) {
 
 function extFor(type) {
   if (type.includes("ogg")) return "ogg";
-  if (type.includes("mp4")) return "m4a";
+  if (type.includes("mp4") || type.includes("m4a")) return "m4a";
+  if (type.includes("mpeg") || type.includes("mp3")) return "mp3";
+  if (type.includes("wav")) return "wav";
   return "webm";
 }
 
@@ -183,7 +185,7 @@ $("file").addEventListener("change", e => {
 });
 
 $("shareHelp").addEventListener("click", () => {
-  $("shareTip").hidden = !$("shareTip").hidden;
+$("shareTip").hidden = !$("shareTip").hidden;
 });
 
 function addUploadedClip(file) {
