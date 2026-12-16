@@ -1,9 +1,9 @@
-import { extractTasks } from "./gemini.js";
+import { extractTasks, fileProblem } from "./gemini.js";
+import { bindKeyInput, getKey, registerSW } from "./common.js";
 import {
   saveRecording, getRecording, listRecordings, pruneOld, requestPersist, deleteRecording
 } from "./storage.js";
 
-const MAX_BYTES = 14 * 1024 * 1024; // حد الطلب 20MB، وbase64 يزيد الحجم نحو الثلث
 const PRIORITY = { high: "عالية", medium: "متوسطة", low: "منخفضة", none: "بدون" };
 const STATUS = { new: "جديدة", doing: "جارية", done: "مكتملة" };
 const $ = id => document.getElementById(id);
@@ -14,6 +14,7 @@ let recorder = null;
 let stream = null;
 let timer = null;
 let busy = false;
+let starting = false;   // بانتظار إذن الميكروفون
 
 let current = null;     // التسجيل المفتوح حاليًا
 let saveTimer = null;   // مؤقت الحفظ التلقائي
@@ -25,10 +26,7 @@ const newId = () => (crypto.randomUUID
 const newRecord = () => ({ id: newId(), createdAt: Date.now(), transcript: "", tasks: [] });
 
 // ---------- المفتاح ----------
-try { $("key").value = sessionStorage.getItem("gemini_key") || ""; } catch {}
-$("key").addEventListener("input", () => {
-  try { sessionStorage.setItem("gemini_key", $("key").value.trim()); } catch {}
-});
+bindKeyInput($("key"));
 
 // ---------- الحالة والأزرار ----------
 function setStatus(text, isError = false) {
@@ -38,9 +36,9 @@ function setStatus(text, isError = false) {
 
 function refreshButtons() {
   const recording = recorder?.state === "recording";
-  $("record").disabled = busy;
-  $("pick").disabled = busy || recording;
-  $("extract").disabled = busy || recording || !audioBlob;
+  $("record").disabled = busy || starting;
+  $("pick").disabled = busy || recording || starting;
+  $("extract").disabled = busy || recording || starting || !audioBlob;
   $("loader").hidden = !busy;
 }
 
@@ -53,6 +51,7 @@ function setRecordingUI(on, label) {
 
 function updateCount() {
   $("count").textContent = document.querySelectorAll(".task").length;
+  applyFilter();
 }
 
 // ---------- التبويبات ----------
@@ -80,8 +79,8 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
 
 // ---------- الصوت ----------
 function setAudio(blob) {
-  if (!blob.size) return setStatus("الملف فارغ. حاول مرة أخرى.", true);
-  if (blob.size > MAX_BYTES) return setStatus("الملف أكبر من 14 ميجابايت. استخدم تسجيلًا أقصر.", true);
+  const problem = fileProblem(blob);
+  if (problem) return setStatus(problem, true);
 
   audioBlob = blob;
   if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -94,11 +93,14 @@ function setAudio(blob) {
 
 $("record").addEventListener("click", async () => {
   if (recorder?.state === "recording") return recorder.stop();
+  if (starting) return;
 
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     return setStatus("التسجيل يحتاج متصفحًا حديثًا وصفحة HTTPS.", true);
   }
 
+  starting = true;
+  refreshButtons();
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const chunks = [];
@@ -127,6 +129,8 @@ $("record").addEventListener("click", async () => {
     setStatus(e.name === "NotAllowedError"
       ? "لم يُسمح باستخدام الميكروفون. فعّله من إعدادات المتصفح."
       : "تعذّر تشغيل الميكروفون.", true);
+  } finally {
+    starting = false;
   }
   refreshButtons();
 });
@@ -141,7 +145,7 @@ $("file").addEventListener("change", e => {
 
 // ---------- الاستخراج ----------
 $("extract").addEventListener("click", async () => {
-  const key = $("key").value.trim();
+  const key = getKey($("key"));
   if (!key) {
     $("keyBox").open = true;
     setStatus("أدخل مفتاح Gemini API أولًا.", true);
@@ -158,14 +162,15 @@ $("extract").addEventListener("click", async () => {
     await flushSave();
     const rec = { id: newId(), createdAt: Date.now(), transcript, tasks };
     loadRecording(rec);
-    await persist(); // يحفظ التسجيل الجديد ويحذف الأقدم
+    const saved = await persist(); // يحفظ التسجيل الجديد ويحذف الأقدم
 
     showTab("tasks");
-    setStatus(tasks.length
+    // عند فشل الحفظ تبقى رسالة الخطأ ظاهرة بدل رسالة النجاح
+    if (saved) setStatus(tasks.length
       ? "تم. اضغط على أي مهمة لمراجعتها أو تعديلها."
       : "لم أجد مهام واضحة في التسجيل.");
   } catch (e) {
-    setStatus(e instanceof TypeError ? "تعذّر الاتصال. تحقق من الإنترنت." : e.message, true);
+    setStatus(e.message, true);
   } finally {
     busy = false;
     refreshButtons();
@@ -186,16 +191,25 @@ function collectTasks() {
   });
 }
 
+async function refreshHistory() {
+  const list = await listRecordings();
+  renderCircles(list);
+  return list;
+}
+
+// يرجع true إذا نجح الحفظ
 async function persist() {
-  if (!current) return;
+  if (!current) return true;
   current.transcript = $("transcript").value;
   current.tasks = collectTasks();
   try {
     await saveRecording(current);
     await pruneOld();
     await refreshHistory();
+    return true;
   } catch {
     setStatus("تعذّر الحفظ في هذا المتصفح. المهام معروضة لكنها لن تُحفظ.", true);
+    return false;
   }
 }
 
@@ -214,6 +228,23 @@ async function flushSave() {
     saveTimer = null;
     await persist();
   }
+}
+
+// لا نخسر آخر تعديل إذا أُغلقت الصفحة قبل انتهاء المؤقت
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushSave();
+});
+
+// تحذير قبل المغادرة أثناء التسجيل أو الاستخراج
+window.addEventListener("beforeunload", e => {
+  if (busy || recorder?.state === "recording") e.preventDefault();
+});
+
+function countLabel(n) {
+  if (n === 0) return "بدون مهام";
+  if (n === 1) return "مهمة واحدة";
+  if (n === 2) return "مهمتان";
+  return n <= 10 ? `${n} مهام` : `${n} مهمة`;
 }
 
 // لون الحد حسب أعلى أولوية في التسجيل
@@ -240,7 +271,7 @@ function renderCircles(list) {
     card.dataset.id = r.id;
     card.tabIndex = 0;
     card.setAttribute("role", "button");
-    card.setAttribute("aria-label", `${title}، ${n} مهام`);
+    card.setAttribute("aria-label", `${title}، ${countLabel(n)}`);
     card.style.setProperty("--accent", accentOf(r.tasks));
 
     const del = make("button", { type: "button", className: "rc-del", textContent: "×" });
@@ -254,12 +285,13 @@ function renderCircles(list) {
       make("span", { className: "rc-accent" }),
       make("strong", { className: "rc-title", textContent: title, dir: "auto" }),
       make("span", { className: "rc-sub", textContent: sub }),
-      make("span", { className: "rc-meta", textContent: n ? `${n} ${n === 1 ? "مهمة" : "مهام"}` : "بدون مهام" }),
+      make("span", { className: "rc-meta", textContent: countLabel(n) }),
       del
     );
 
     card.addEventListener("click", () => openRecording(r.id));
     card.addEventListener("keydown", e => {
+      if (e.target !== card) return; // حتى يعمل زر الحذف من لوحة المفاتيح
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         openRecording(r.id);
@@ -289,29 +321,31 @@ function clearView() {
 }
 
 async function removeRecording(id, card) {
-  const wasCurrent = current?.id === id;
-
-  if (wasCurrent) {
-    // نلغي أي حفظ معلّق حتى لا يُعاد حفظ التسجيل المحذوف
+  // نلغي أي حفظ معلّق حتى لا يُعاد حفظ التسجيل المحذوف
+  const cancelSave = () => {
+    if (current?.id !== id) return;
     clearTimeout(saveTimer);
     saveTimer = null;
-  } else {
-    await flushSave();
-  }
+  };
 
+  if (current?.id !== id) await flushSave();
   card.classList.add("leaving");
   await new Promise(r => setTimeout(r, 260));
 
+  cancelSave();
+
+  let list;
   try {
     await deleteRecording(id);
+    cancelSave();
+    list = await refreshHistory();
   } catch {
     card.classList.remove("leaving");
     return setStatus("تعذّر حذف التسجيل.", true);
   }
 
-  const list = await refreshHistory();
-  if (wasCurrent) {
-    if (list.length) loadRecording(await getRecording(list[0].id));
+  if (current?.id === id) {
+    if (list.length) loadRecording(list[0]);
     else clearView();
   }
   setStatus("تم حذف التسجيل.");
@@ -337,7 +371,6 @@ function loadRecording(rec) {
   $("tasks").replaceChildren();
   current.tasks.forEach(t => addTask(t));
   updateCount();
-  applyFilter();
   highlightCircle();
 }
 
@@ -410,6 +443,8 @@ function addTask(t = {}) {
   const onEdit = () => { refresh(); scheduleSave(); };
   fields.addEventListener("input", onEdit);
   fields.addEventListener("change", onEdit);
+  // إذا تغيّرت الحالة، تُطبَّق الفلترة عند إغلاق المهمة لا أثناء تعديلها
+  card.addEventListener("toggle", () => { if (!card.open) applyFilter(); });
   refresh();
 
   card.append(summary, fields);
@@ -420,22 +455,31 @@ function addTask(t = {}) {
 // فلترة المهام حسب الحالة
 function applyFilter() {
   const value = $("filter").value;
-  document.querySelectorAll(".task").forEach(card => {
+  const cards = [...document.querySelectorAll(".task")];
+  cards.forEach(card => {
     const status = card.querySelector('[data-field="status"]').value;
-    card.hidden = value !== "all" && status !== value;
+    card.hidden = !card.open && value !== "all" && status !== value;
   });
+  const nothingShown = cards.length > 0 && cards.every(card => card.hidden);
+  $("filterEmpty").hidden = !nothingShown;
+  $("tasks").hidden = nothingShown;
 }
 
 $("filter").addEventListener("change", applyFilter);
 
-$("transcript").addEventListener("input", scheduleSave);
+$("transcript").addEventListener("input", () => {
+  if (!current) current = newRecord(); // نص مكتوب يدويًا بدون تسجيل
+  scheduleSave();
+});
 
 $("add").addEventListener("click", async () => {
   if (!current) loadRecording(newRecord());
   showTab("tasks");
+  // المهمة الجديدة حالتها "جديدة"، فلا تُخفِها الفلترة
+  if ($("filter").value !== "new") $("filter").value = "all";
   const { card, title } = addTask();
-  updateCount();
   card.open = true;
+  updateCount();
   title.focus();
   scheduleSave();
 });
@@ -472,10 +516,11 @@ $("copy").addEventListener("click", async () => {
 
 // ---------- بدء التشغيل ----------
 async function init() {
+  registerSW();
   requestPersist();
   try {
     const list = await refreshHistory();
-    if (list.length) loadRecording(await getRecording(list[0].id));
+    if (list.length && !current) loadRecording(list[0]);
   } catch {
     // التخزين غير متاح: يعمل التطبيق بدون حفظ
   }

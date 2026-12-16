@@ -294,37 +294,6 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
 .task .fields .row > label { flex: 1; margin-bottom: 0; }
 .task .fields .row > label select { padding: 8px 10px; }
 
-/* ---------- الدوائر الجانبية (آخر التسجيلات) ---------- */
-.history { direction: rtl; }
-
-.circles {
-  display: flex;
-  flex-direction: row;
-  gap: 12px;
-  overflow-x: auto;
-  padding: 6px 4px;
-}
-
-.circle {
-  flex: 0 0 auto;
-  width: 60px;
-  height: 60px;
-  padding: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: .8rem;
-  font-weight: 600;
-  color: var(--brand);
-  background: #fff;
-  border: 2px solid var(--line);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
-  font-variant-numeric: tabular-nums;
-}
-.circle:hover:not(:disabled) { background: var(--brand-soft); transform: scale(1.05); }
-.circle.active { border-color: var(--brand); background: var(--brand-soft); }
-.circle.fresh { animation: popIn .45s var(--ease) both; }
-
 /* ---------- الأنيميشن ---------- */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(10px); }
@@ -338,11 +307,6 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   0% { transform: translateX(-100%); }
   100% { transform: translateX(260%); }
 }
-@keyframes popIn {
-  from { opacity: 0; transform: translateX(-16px) scale(.7); }
-  to { opacity: 1; transform: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
@@ -350,26 +314,18 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   }
 }
 
-/* ---------- شاشات الكمبيوتر: الدوائر عمود على اليسار ---------- */
+/* ---------- شاشات الكمبيوتر: البطاقات عمود على اليسار ---------- */
 @media (min-width: 900px) {
   .layout {
     display: grid;
-    grid-template-columns: 84px minmax(0, 640px);
+    grid-template-columns: 150px minmax(0, 640px);
     justify-content: center;
     align-items: start;
     gap: 24px;
     direction: ltr;
   }
-  .layout main { direction: rtl; }
+  .layout main { direction: rtl; width: 100%; }
   .history { position: sticky; top: 24px; }
-  .circles {
-    flex-direction: column;
-    align-items: center;
-    overflow: visible;
-    max-height: calc(100vh - 48px);
-    overflow-y: auto;
-    padding: 6px 0;
-  }
 }
 
 @media (max-width: 420px) {
@@ -377,7 +333,9 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   .tab { font-size: .9rem; padding: 8px 6px; }
   .task .fields .row { flex-direction: column; }
 }
+
 /* ===== بطاقات آخر التسجيلات ===== */
+.history { direction: rtl; }
 .circles {
   display: flex;
   flex-direction: row;
@@ -473,11 +431,9 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
 
 /* الكمبيوتر: عمود على اليسار */
 @media (min-width: 900px) {
-  .layout { grid-template-columns: 150px minmax(0, 640px); }
   .circles {
     flex-direction: column;
     align-items: stretch;
-    overflow: visible;
     overflow-y: auto;
     max-height: calc(100vh - 48px);
     padding: 6px 4px;
@@ -516,8 +472,8 @@ header h1 { margin: 4px 0 10px; }
   background: #fff;
   animation: fadeUp .35s var(--ease) both;
 }
-.clip-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.clip-head strong { flex: 1; font-weight: 600; }
+.clip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.clip-head strong { flex: 1; white-space: nowrap; font-weight: 600; }
 .clip-head .link {
   color: var(--brand);
   text-decoration: none;
@@ -555,3 +511,6 @@ header h1 { margin: 4px 0 10px; }
 .upload-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
 .upload-row button { font-size: .95rem; }
 #shareTip { text-align: center; font-size: .85rem; margin-top: 10px; }
+.panel h2 { font-size: 1.1rem; margin: 0; }
+.panel + .panel { margin-top: 16px; }
+header .key-box { flex: 1 0 100%; }

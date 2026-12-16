@@ -1,22 +1,35 @@
 {
+  "id": "./voice.html",
   "name": "Voice2Do",
   "short_name": "Voice2Do",
-  "start_url": "voice.html",
+  "start_url": "./voice.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f5f2",
   "theme_color": "#17594a",
   "lang": "ar",
   "dir": "rtl",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
   "share_target": {
-    "action": "voice.html",
-    "method": "GET",
-    "enctype": "application/x-www-form-urlencoded",
-    "params": { "title": "title", "text": "text" }
+    "action": "./voice.html",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "audio",
+          "accept": ["audio/*", ".opus", ".ogg", ".m4a", ".mp3", ".wav", ".aac", ".flac", ".webm"]
+        }
+      ]
+    }
   },
   "file_handlers": [
     {
-      "action": "voice.html",
+      "action": "./voice.html",
       "accept": {
         "audio/*": [".opus", ".ogg", ".m4a", ".mp3", ".wav", ".aac", ".flac", ".webm"]
       }

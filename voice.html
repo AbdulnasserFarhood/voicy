@@ -10,6 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <main>
@@ -19,24 +21,34 @@
       <a href="index.html">المهام</a>
       <a href="voice.html" aria-current="page">تسجيل صوتي</a>
     </nav>
+    <details class="key-box" id="keyBox">
+      <summary>🔑 مفتاح Gemini API</summary>
+      <div class="key-body">
+        <label>المفتاح
+          <input id="key" type="password" autocomplete="off" dir="ltr" placeholder="AIza...">
+        </label>
+        <p class="note">يبقى المفتاح في هذا التبويب فقط ويُحذف عند إغلاقه.</p>
+      </div>
+    </details>
   </header>
 
   <section class="panel">
     <div class="rec-area">
       <div class="upload-row">
-  <button id="pick" class="ghost">ارفع ملفًا صوتيًا</button>
-  <button id="shareHelp" class="ghost" type="button">مشاركة من واتساب</button>
-  <input id="file" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.flac,.webm" hidden>
-</div>
-<p id="shareTip" class="note" hidden>
-  من واتساب: اضغط الرسالة الصوتية ← مشاركة ← Voice2Do. (يعمل على أندرويد بعد تثبيت الموقع.)
-</p>
+        <button id="pick" class="ghost" type="button">ارفع ملفًا صوتيًا</button>
+        <button id="shareHelp" class="ghost" type="button" aria-expanded="false" aria-controls="shareTip">مشاركة من واتساب</button>
+        <input id="file" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.flac,.webm" hidden>
+      </div>
+      <p id="shareTip" class="note" hidden>
+        من واتساب: اضغط مطوّلًا على الرسالة الصوتية ← مشاركة ← Voice2Do. يعمل على أندرويد بعد تثبيت الموقع من قائمة Chrome. على آيفون: احفظ الرسالة في الملفات ثم ارفعها من هنا.
+      </p>
       <button id="record" class="rec-btn" aria-label="ابدأ التسجيل">
         <span class="rec-dot" aria-hidden="true"></span>
       </button>
       <p id="recLabel" class="rec-label">اضغط للتسجيل</p>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
+    <p class="note">عند الضغط على "استخرج النص" يُرسل التسجيل إلى Google لتحليله.</p>
   </section>
 
   <section class="panel" id="listPanel" hidden>

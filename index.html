@@ -9,6 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <div class="layout">
@@ -21,9 +24,9 @@
     <header>
       <h1>Voice2Do</h1>
       <nav class="pages" aria-label="الصفحات">
-  <a href="index.html" aria-current="page">المهام</a>
-  <a href="voice.html">تسجيل صوتي</a>
-</nav>
+        <a href="index.html" aria-current="page">المهام</a>
+        <a href="voice.html">تسجيل صوتي</a>
+      </nav>
       <details class="key-box" id="keyBox">
         <summary>🔑 مفتاح Gemini API</summary>
         <div class="key-body">
@@ -35,13 +38,13 @@
       </details>
     </header>
 
-    <nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
+    <div class="tabs" role="tablist" aria-label="أقسام التطبيق">
       <button role="tab" class="tab" id="tab-record" data-tab="record" aria-controls="panel-record" aria-selected="true" tabindex="0">التسجيل</button>
       <button role="tab" class="tab" id="tab-tasks" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1">
         المهام <span class="badge" id="count">0</span>
       </button>
       <button role="tab" class="tab" id="tab-text" data-tab="text" aria-controls="panel-text" aria-selected="false" tabindex="-1">النص</button>
-    </nav>
+    </div>
 
     <p id="status" role="status" aria-live="polite"></p>
 
@@ -77,6 +80,7 @@
         </label>
       </div>
       <div id="tasks"></div>
+      <p id="filterEmpty" class="note" hidden>لا توجد مهام بهذه الحالة.</p>
       <div class="actions">
         <button id="add" class="ghost">أضف مهمة</button>
         <button id="copy" class="primary">انسخ المهام</button>

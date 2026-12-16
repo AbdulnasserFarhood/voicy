@@ -1,4 +1,5 @@
-import { transcribeAudio } from "./gemini.js";
+import { transcribeAudio, fileProblem } from "./gemini.js";
+import { bindKeyInput, getKey, registerSW, takeSharedFiles } from "./common.js";
 
 const $ = id => document.getElementById(id);
 const EXT_MIME = {
@@ -6,10 +7,14 @@ const EXT_MIME = {
   mp3: "audio/mpeg", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac", webm: "audio/webm"
 };
 
-const clips = []; // { id, blob, url, createdAt, ext, transcript, state, error }
+const clips = []; // { id, blob, url, createdAt, ext, transcript, state, error, view }
 let recorder = null;
 let stream = null;
 let timer = null;
+let starting = false; // بانتظار إذن الميكروفون
+let nextId = 1;
+
+bindKeyInput($("key"));
 
 function setStatus(text, isError = false) {
   $("status").textContent = text;
@@ -28,6 +33,8 @@ function extFor(type) {
   if (type.includes("mp4") || type.includes("m4a")) return "m4a";
   if (type.includes("mpeg") || type.includes("mp3")) return "mp3";
   if (type.includes("wav")) return "wav";
+  if (type.includes("flac")) return "flac";
+  if (type.includes("aac")) return "aac";
   return "webm";
 }
 
@@ -38,11 +45,13 @@ function formatTime(totalSeconds) {
 // ---------- التسجيل ----------
 $("record").addEventListener("click", async () => {
   if (recorder?.state === "recording") return recorder.stop();
+  if (starting) return;
 
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     return setStatus("التسجيل يحتاج متصفحًا حديثًا وصفحة HTTPS.", true);
   }
 
+  starting = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const chunks = [];
@@ -52,10 +61,11 @@ $("record").addEventListener("click", async () => {
     recorder.onstop = () => {
       clearInterval(timer);
       stream.getTracks().forEach(t => t.stop());
-      const type = recorder.mimeType || "audio/webm";
-      addClip(new Blob(chunks, { type }));
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
       setRecUI(false, "اضغط للتسجيل مرة أخرى");
-      setStatus("تم حفظ التسجيل في القائمة أدناه.");
+      const problem = fileProblem(blob);
+      if (blob.size) addClip(blob); // حتى الكبير يبقى متاحًا للتحميل
+      setStatus(problem || "أُضيف التسجيل إلى القائمة أدناه. حمّله إن أردت الاحتفاظ به.", Boolean(problem));
     };
 
     const started = Date.now();
@@ -72,6 +82,8 @@ $("record").addEventListener("click", async () => {
     setStatus(e.name === "NotAllowedError"
       ? "لم يُسمح باستخدام الميكروفون. فعّله من إعدادات المتصفح."
       : "تعذّر تشغيل الميكروفون.", true);
+  } finally {
+    starting = false;
   }
 });
 
@@ -84,21 +96,33 @@ function correctMime(file) {
 }
 
 function addUploadedClip(file) {
-  const MAX = 14 * 1024 * 1024;
-  if (!file.size) return setStatus("الملف فارغ.", true);
-  if (file.size > MAX) return setStatus("الملف أكبر من 14 ميجابايت.", true);
+  const problem = fileProblem(file);
+  if (problem) return setStatus(problem, true);
 
-  const blob = new Blob([file], { type: correctMime(file) });
-  addClip(blob);
+  const ext = file.name.split(".").pop().toLowerCase();
+  addClip(new Blob([file], { type: correctMime(file) }), EXT_MIME[ext] ? ext : undefined);
   setStatus(`تمت إضافة الملف: ${file.name}`);
+}
+
+// ---------- القائمة ----------
+function addClip(blob, ext = extFor(blob.type)) {
+  const c = {
+    id: nextId++, blob, ext, url: URL.createObjectURL(blob),
+    createdAt: new Date(), transcript: "", state: "idle", error: ""
+  };
+  c.view = clipView(c);
+  clips.push(c);
+  $("clips").prepend(c.view.root); // الأحدث أولًا
+  updateClip(c);
 }
 
 function removeClip(id) {
   const i = clips.findIndex(c => c.id === id);
   if (i === -1) return;
   URL.revokeObjectURL(clips[i].url);
+  clips[i].view.root.remove();
   clips.splice(i, 1);
-  renderClips();
+  $("listPanel").hidden = clips.length === 0;
 }
 
 // ---------- التفريغ ----------
@@ -106,16 +130,22 @@ async function transcribeClip(id) {
   const c = clips.find(x => x.id === id);
   if (!c || c.state === "busy") return;
 
-  const key = (sessionStorage.getItem("gemini_key") || "").trim();
-  if (!key) {
+  const problem = fileProblem(c.blob);
+  const key = getKey($("key"));
+  if (problem || !key) {
     c.state = "error";
-    c.error = "أدخل مفتاح Gemini في الصفحة الرئيسية أولًا، ثم ارجع إلى هنا.";
-    return renderClips();
+    c.error = problem || "أدخل مفتاح Gemini API في أعلى الصفحة أولًا.";
+    updateClip(c);
+    if (!problem) {
+      $("keyBox").open = true;
+      $("key").focus();
+    }
+    return;
   }
 
   c.state = "busy";
   c.error = "";
-  renderClips();
+  updateClip(c);
 
   try {
     c.transcript = await transcribeAudio(c.blob, key, msg => setStatus(msg));
@@ -123,9 +153,10 @@ async function transcribeClip(id) {
     setStatus(c.transcript ? "تم استخراج النص." : "لم يُسمع كلام واضح في التسجيل.");
   } catch (e) {
     c.state = "error";
-    c.error = e instanceof TypeError ? "تعذّر الاتصال. تحقق من الإنترنت." : e.message;
+    c.error = e.message;
+    setStatus("");
   }
-  renderClips();
+  updateClip(c);
 }
 
 // ---------- العرض ----------
@@ -133,20 +164,15 @@ function make(tag, props = {}) {
   return Object.assign(document.createElement(tag), props);
 }
 
-function clipElement(c) {
-  const li = make("li", { className: "clip" });
-
+// يُبنى عنصر كل تسجيل مرة واحدة، حتى لا يتوقف الصوت أو يضيع التركيز عند تحديث تسجيل آخر
+function clipView(c) {
+  const root = make("li", { className: "clip" });
   const head = make("div", { className: "clip-head" });
   const time = make("strong", {
     textContent: c.createdAt.toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" })
   });
 
-  const extract = make("button", {
-    type: "button",
-    className: "clip-ex",
-    disabled: c.state === "busy",
-    textContent: c.state === "busy" ? "جارٍ الاستخراج…" : (c.transcript ? "أعد الاستخراج" : "استخرج النص")
-  });
+  const extract = make("button", { type: "button", className: "clip-ex" });
   extract.addEventListener("click", () => transcribeClip(c.id));
 
   const dl = make("a", {
@@ -160,28 +186,35 @@ function clipElement(c) {
   del.addEventListener("click", () => removeClip(c.id));
 
   head.append(time, extract, dl, del);
-
   const audio = make("audio", { controls: true, preload: "metadata", src: c.url });
-  li.append(head, audio);
+  const result = make("div");
+  root.append(head, audio, result);
+  return { root, extract, result };
+}
 
-  if (c.state === "busy") {
-    li.append(make("div", { className: "loader" }));
-  } else if (c.state === "error") {
-    li.append(make("p", { className: "clip-err", textContent: c.error }));
-  } else if (c.state === "done") {
-    const area = make("textarea", { className: "clip-text", dir: "auto", rows: 4, value: c.transcript });
+function updateClip(c) {
+  const { extract, result } = c.view;
+  $("listPanel").hidden = clips.length === 0;
+
+  extract.disabled = c.state === "busy";
+  extract.textContent = c.state === "busy"
+    ? "جارٍ الاستخراج…"
+    : (c.transcript ? "أعد الاستخراج" : "استخرج النص");
+
+  const parts = [];
+  if (c.state === "busy") parts.push(make("div", { className: "loader" }));
+  if (c.state === "error") parts.push(make("p", { className: "clip-err", textContent: c.error }));
+  if (c.transcript) {
+    const area = make("textarea", {
+      className: "clip-text", dir: "auto", rows: 4, value: c.transcript, readOnly: c.state === "busy"
+    });
     area.setAttribute("aria-label", "النص المستخرج");
     area.addEventListener("input", () => { c.transcript = area.value; });
-    li.append(area);
+    parts.push(area);
   }
-
-  return li;
+  result.replaceChildren(...parts);
 }
 
-function renderClips() {
-  $("listPanel").hidden = clips.length === 0;
-  $("clips").replaceChildren(...clips.map(clipElement));
-}
 // ---------- رفع ملف صوتي ----------
 $("pick").addEventListener("click", () => $("file").click());
 
@@ -192,27 +225,39 @@ $("file").addEventListener("change", e => {
 });
 
 $("shareHelp").addEventListener("click", () => {
-$("shareTip").hidden = !$("shareTip").hidden;
+  const show = $("shareTip").hidden;
+  $("shareTip").hidden = !show;
+  $("shareHelp").setAttribute("aria-expanded", String(show));
 });
 
-function addUploadedClip(file) {
-  const MAX = 14 * 1024 * 1024;
-  if (!file.size) return setStatus("الملف فارغ.", true);
-  if (file.size > MAX) return setStatus("الملف أكبر من 14 ميجابايت.", true);
+// التسجيلات في الذاكرة فقط، فننبّه قبل مغادرة الصفحة
+window.addEventListener("beforeunload", e => {
+  if (clips.length || recorder?.state === "recording") e.preventDefault();
+});
 
-  const blob = file.slice(0, file.size, file.type || "audio/ogg");
-  addClip(blob);
-  setStatus(`تمت إضافة الملف: ${file.name}`);
-}
-
-// ---------- استقبال الملف من قائمة المشاركة ----------
-// يعمل عندما يُثبَّت الموقع كتطبيق ويُختار من قائمة المشاركة
-const params = new URLSearchParams(location.search);
+// ---------- استقبال الملفات من خارج الصفحة ----------
+// "فتح باستخدام" على الكمبيوتر بعد تثبيت الموقع
 if ("launchQueue" in window) {
   launchQueue.setConsumer(async launchParams => {
     for (const handle of launchParams.files || []) {
-      const file = await handle.getFile();
-      addUploadedClip(file);
+      addUploadedClip(await handle.getFile());
     }
   });
 }
+
+// قائمة المشاركة على أندرويد: يستقبلها sw.js ثم يفتح voice.html?shared=1
+async function receiveShared() {
+  const shared = new URLSearchParams(location.search).get("shared");
+  if (!shared) return;
+  history.replaceState(null, "", location.pathname);
+  try {
+    const files = await takeSharedFiles();
+    if (!files.length) throw new Error("empty");
+    files.forEach(addUploadedClip);
+  } catch {
+    setStatus("لم يصل ملف صوتي من المشاركة. جرّب مرة أخرى أو ارفعه من هنا.", true);
+  }
+}
+
+registerSW();
+receiveShared();
