@@ -5,7 +5,7 @@
   font-display: swap;
 }
 
-/* ---------- الألوان ---------- */
+/* ---------- الألوان والحركة ---------- */
 :root {
   --bg: #f4f5f2;
   --surface: #ffffff;
@@ -22,6 +22,8 @@
   --ok: #2e6b3f;
   --radius: 16px;
   --ease: cubic-bezier(.2, .7, .2, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --dur: .35s;
 }
 
 /* ---------- الأساسيات ---------- */
@@ -37,9 +39,7 @@ body {
 }
 
 [hidden] { display: none !important; }
-
 input, textarea, select, button { font: inherit; }
-
 main { max-width: 640px; margin: 0 auto; }
 
 /* ---------- العناوين والشعار ---------- */
@@ -57,7 +57,12 @@ h2 { font-size: 1.2rem; margin: 0 0 12px; }
   gap: 10px;
   margin-bottom: 12px;
 }
-.brand img { border-radius: 10px; flex: 0 0 auto; }
+.brand img {
+  border-radius: 10px;
+  flex: 0 0 auto;
+  transition: transform .6s var(--spring);
+}
+.brand:hover img { transform: rotate(-8deg) scale(1.06); }
 .brand h1 { font-family: "ConcertOne", "Lalezar", sans-serif; letter-spacing: .3px; }
 
 header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
@@ -74,7 +79,7 @@ input, textarea, select {
   border-radius: 10px;
   background: #fff;
   color: inherit;
-  transition: border-color .2s, box-shadow .2s;
+  transition: border-color .2s, box-shadow .25s var(--ease), background .2s;
 }
 input:focus, textarea:focus, select:focus {
   outline: none;
@@ -91,9 +96,10 @@ button {
   cursor: pointer;
   font-family: "Cairo", system-ui, sans-serif;
   font-weight: 600;
-  transition: transform .15s var(--ease), background .2s, box-shadow .2s, opacity .2s;
+  transition: transform .2s var(--spring), background .25s, box-shadow .25s var(--ease), opacity .2s, color .25s;
 }
-button:active { transform: scale(.97); }
+button:hover:not(:disabled) { transform: translateY(-1px); }
+button:active:not(:disabled) { transform: scale(.96); transition-duration: .08s; }
 button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 button:focus-visible,
 summary:focus-visible,
@@ -105,7 +111,7 @@ summary:focus-visible,
 }
 
 .primary { background: var(--brand); color: #fff; box-shadow: 0 4px 12px rgba(23, 89, 74, .2); }
-.primary:hover:not(:disabled) { background: var(--brand-2); }
+.primary:hover:not(:disabled) { background: var(--brand-2); box-shadow: 0 8px 18px rgba(23, 89, 74, .28); }
 .ghost { background: var(--brand-soft); color: var(--ink); }
 .ghost:hover:not(:disabled) { background: #d7e0d9; }
 .wide { width: 100%; }
@@ -127,17 +133,21 @@ summary:focus-visible,
   border-radius: 12px;
   padding: 10px 14px;
   margin-bottom: 16px;
+  transition: box-shadow .3s var(--ease), border-color .3s;
 }
+.key-box:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .05); }
 .key-box summary {
   cursor: pointer;
   list-style: none;
   color: var(--muted);
   font-size: .95rem;
   user-select: none;
+  transition: color .2s;
 }
+.key-box summary:hover { color: var(--ink); }
 .key-box summary::-webkit-details-marker { display: none; }
 .key-box[open] summary { color: var(--ink); margin-bottom: 10px; }
-.key-box[open] .key-body { animation: fadeUp .3s var(--ease) both; }
+.key-box[open] .key-body { animation: fadeUp .4s var(--ease) both; }
 .key-box label { margin: 0; }
 .key-box .note { text-align: right; }
 
@@ -150,11 +160,14 @@ summary:focus-visible,
   color: var(--ink);
   text-decoration: none;
   font-size: .9rem;
+  transition: background .25s, color .25s, transform .2s var(--spring);
 }
+.pages a:hover { transform: translateY(-1px); }
 .pages a[aria-current="page"] { background: var(--brand); color: #fff; }
 
 /* ---------- التبويبات ---------- */
 .tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   background: #e6ebe7;
@@ -163,18 +176,28 @@ summary:focus-visible,
   margin-bottom: 16px;
 }
 .tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   background: transparent;
   color: var(--muted);
   padding: 9px 10px;
   border-radius: 999px;
   white-space: nowrap;
+  transition: color .25s;
 }
-.tab:hover:not([aria-selected="true"]) { color: var(--ink); }
-.tab[aria-selected="true"] {
+.tab:hover:not([aria-selected="true"]) { color: var(--ink); transform: none; }
+.tab:active:not(:disabled) { transform: scale(.96); }
+.tab[aria-selected="true"] { color: var(--ink); }
+.tab[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
   background: #fff;
-  color: var(--ink);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+  animation: tabIn .35s var(--ease) both;
 }
 .badge {
   display: inline-block;
@@ -187,7 +210,9 @@ summary:focus-visible,
   font-size: .75rem;
   line-height: 1.6;
   text-align: center;
+  transition: transform .35s var(--spring);
 }
+.badge.bump { animation: bump .45s var(--spring); }
 
 /* ---------- الحالة ---------- */
 #status {
@@ -196,8 +221,10 @@ summary:focus-visible,
   text-align: center;
   font-size: .95rem;
   color: var(--muted);
+  transition: color .25s, opacity .3s;
 }
 #status.error { color: var(--danger); }
+#status:not(:empty) { animation: fadeUp .3s var(--ease); }
 
 /* ---------- اللوحات ---------- */
 .panel {
@@ -207,8 +234,10 @@ summary:focus-visible,
   padding: 18px;
   margin-bottom: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
-  animation: fadeUp .35s var(--ease);
+  animation: fadeUp .45s var(--ease) both;
+  transition: box-shadow .3s var(--ease);
 }
+.panel:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .05); }
 
 /* ---------- زر التسجيل ---------- */
 .rec-area {
@@ -228,18 +257,22 @@ summary:focus-visible,
   place-items: center;
   background: radial-gradient(circle at 30% 30%, var(--brand-2), var(--brand));
   box-shadow: 0 10px 30px rgba(23, 89, 74, .35);
+  animation: breathe 3.2s ease-in-out infinite;
+  transition: transform .25s var(--spring), background .4s, box-shadow .4s;
 }
-.rec-btn:hover:not(:disabled) { transform: scale(1.04); }
+.rec-btn:hover:not(:disabled) { transform: scale(1.06); }
+.rec-btn:active:not(:disabled) { transform: scale(.94); }
 .rec-dot {
   width: 34px;
   height: 34px;
   border-radius: 50%;
   background: #fff;
-  transition: width .3s var(--ease), height .3s var(--ease), border-radius .3s var(--ease);
+  transition: width .35s var(--spring), height .35s var(--spring), border-radius .35s var(--ease);
 }
 .rec-btn.recording {
   background: radial-gradient(circle at 30% 30%, var(--danger-2), var(--danger));
   box-shadow: 0 10px 30px rgba(179, 38, 30, .35);
+  animation: none;
 }
 .rec-btn.recording .rec-dot { width: 26px; height: 26px; border-radius: 7px; }
 .rec-btn.recording::after {
@@ -251,7 +284,12 @@ summary:focus-visible,
   animation: pulse 1.4s ease-out infinite;
   pointer-events: none;
 }
-.rec-label { margin: 0; color: var(--muted); font-size: .95rem; }
+.rec-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: .95rem;
+  transition: color .3s, font-weight .3s;
+}
 .rec-btn.recording + .rec-label { color: var(--danger); font-weight: 600; }
 
 audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
@@ -305,10 +343,12 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   text-align: center;
   color: var(--muted);
   font-size: .95rem;
+  animation: fadeUp .4s var(--ease);
 }
 
 .task + .task { border-top: 1px solid var(--line); }
 .task { animation: fadeUp .35s var(--ease) both; }
+.task.leaving { animation: taskOut .25s ease forwards; pointer-events: none; }
 
 .task summary {
   display: flex;
@@ -318,14 +358,14 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   list-style: none;
   padding: 4px 14px;
   min-height: 50px;
-  transition: background .2s;
+  transition: background .25s, padding-inline-start .3s var(--ease);
 }
 .task summary::-webkit-details-marker { display: none; }
-.task summary:hover,
+.task summary:hover { background: var(--brand-tint); padding-inline-start: 18px; }
 .task[open] summary { background: var(--brand-tint); }
 
 .task .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.task .meta { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.task .meta { font-size: .8rem; color: var(--muted); white-space: nowrap; transition: color .3s; }
 .task .meta.high { color: var(--danger); font-weight: 600; }
 .task .meta.medium { color: var(--amber); }
 .task .meta.low { color: var(--ok); }
@@ -337,10 +377,11 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   line-height: 1;
   padding: 6px 10px;
   border-radius: 8px;
+  transition: color .2s, background .2s, transform .25s var(--spring);
 }
-.task .delete:hover { color: var(--danger); background: #fbeceb; }
+.task .delete:hover { color: var(--danger); background: #fbeceb; transform: rotate(90deg); }
 
-.task .fields { padding: 8px 14px 16px; }
+.task .fields { padding: 8px 14px 16px; animation: fadeUp .35s var(--ease) both; }
 .task .fields > label { margin-bottom: 12px; }
 .task .fields .row { display: flex; gap: 10px; margin-bottom: 0; }
 .task .fields .row > label { flex: 1; margin-bottom: 0; }
@@ -353,8 +394,11 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   border-radius: 12px;
   padding: 12px;
   background: #fff;
-  animation: fadeUp .35s var(--ease) both;
+  animation: fadeUp .4s var(--ease) both;
+  transition: box-shadow .3s var(--ease), transform .3s var(--ease);
 }
+.clip:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, .06); }
+.clip.leaving { animation: taskOut .25s ease forwards; pointer-events: none; }
 .clip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .clip-head strong { flex: 1; white-space: nowrap; font-weight: 600; }
 .clip-head .link {
@@ -365,7 +409,9 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   padding: 6px 10px;
   border-radius: 8px;
   background: var(--brand-soft);
+  transition: background .2s, transform .2s var(--spring);
 }
+.clip-head .link:hover { background: #d7e0d9; transform: translateY(-1px); }
 .clip-ex {
   padding: 6px 10px;
   font-size: .9rem;
@@ -377,13 +423,14 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
 .clip-del:hover { color: var(--danger); background: #fbeceb; }
 .clip audio { margin-bottom: 0; }
 .clip .loader { margin: 10px 0 0; }
-.clip-err { color: var(--danger); font-size: .9rem; margin: 10px 0 0; }
+.clip-err { color: var(--danger); font-size: .9rem; margin: 10px 0 0; animation: shake .4s ease; }
 .clip-text {
   margin-top: 10px;
   min-height: 96px;
   line-height: 1.9;
   background: #fbfcfb;
   resize: vertical;
+  animation: fadeUp .4s var(--ease) both;
 }
 
 /* ---------- بطاقات آخر التسجيلات ---------- */
@@ -413,14 +460,15 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   cursor: pointer;
   overflow: hidden;
   text-align: right;
-  transition: transform .25s var(--ease), box-shadow .25s var(--ease), background .25s;
+  transition: transform .3s var(--spring), box-shadow .3s var(--ease), background .3s;
 }
-.rcard:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0, 0, 0, .1); }
+.rcard:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(0, 0, 0, .1); }
+.rcard:active { transform: scale(.97); }
 .rcard.active {
   background: color-mix(in srgb, var(--accent) 7%, #fff);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 18px rgba(0, 0, 0, .08);
 }
-.rcard.fresh { animation: cardIn .55s var(--ease) backwards; }
+.rcard.fresh { animation: cardIn .6s var(--spring) backwards; }
 .rcard.leaving { animation: cardOut .26s ease forwards; pointer-events: none; }
 
 .rc-accent {
@@ -429,6 +477,8 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   inset-inline: 0;
   height: 4px;
   background: var(--accent);
+  transform-origin: right;
+  animation: growX .6s var(--ease) both;
 }
 .rc-title {
   font-family: "Lalezar", "Cairo", sans-serif;
@@ -458,21 +508,34 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   line-height: 1;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
   opacity: 0;
-  transform: scale(.8);
-  transition: opacity .2s, transform .2s, background .2s, color .2s;
+  transform: scale(.6) rotate(-90deg);
+  transition: opacity .2s, transform .3s var(--spring), background .2s, color .2s;
 }
 .rcard:hover .rc-del,
 .rcard:focus-within .rc-del,
 .rc-del:focus-visible { opacity: 1; transform: none; }
-.rc-del:hover { color: #fff; background: var(--danger); }
+.rc-del:hover { color: #fff; background: var(--danger); transform: rotate(90deg) scale(1.1); }
 @media (hover: none) {
   .rc-del { opacity: 1; transform: none; }
 }
 
-/* ---------- الأنيميشن ---------- */
+/* ---------- الكلمات المفاتيح للحركة ---------- */
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
+}
+@keyframes tabIn {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@keyframes breathe {
+  0%, 100% { box-shadow: 0 10px 30px rgba(23, 89, 74, .35); }
+  50% { box-shadow: 0 10px 40px rgba(23, 89, 74, .5), 0 0 0 8px rgba(23, 89, 74, .06); }
 }
 @keyframes pulse {
   0% { transform: scale(.92); opacity: .9; }
@@ -483,21 +546,34 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   100% { transform: translateX(260%); }
 }
 @keyframes cardIn {
-  from { opacity: 0; transform: translateY(14px) scale(.92); }
+  from { opacity: 0; transform: translateY(16px) scale(.9); }
   to { opacity: 1; transform: none; }
 }
 @keyframes cardOut {
-  to { opacity: 0; transform: scale(.85); }
+  to { opacity: 0; transform: scale(.85) translateX(-10px); }
+}
+@keyframes taskOut {
+  to { opacity: 0; transform: translateX(-16px); height: 0; padding: 0; }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+@keyframes growX {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation: none !important;
-    transition: none !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
   }
 }
 
-/* ---------- الشاشات المتوسطة والكبيرة: البطاقات عمود على اليسار ---------- */
+/* ---------- الشاشات المتوسطة والكبيرة ---------- */
 @media (min-width: 900px) {
   .layout {
     display: grid;
