@@ -1,0 +1,25 @@
+{
+  "name": "Voice2Do",
+  "short_name": "Voice2Do",
+  "start_url": "voice.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f2",
+  "theme_color": "#17594a",
+  "lang": "ar",
+  "dir": "rtl",
+  "share_target": {
+    "action": "voice.html",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": { "title": "title", "text": "text" }
+  },
+  "file_handlers": [
+    {
+      "action": "voice.html",
+      "accept": {
+        "audio/*": [".opus", ".ogg", ".m4a", ".mp3", ".wav", ".aac", ".flac", ".webm"]
+      }
+    }
+  ]
+}
