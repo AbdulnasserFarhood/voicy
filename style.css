@@ -484,3 +484,12 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   }
   .rcard { width: 100%; }
 }
+/* عند عدم وجود تسجيلات: المحتوى الرئيسي يأخذ العرض كاملًا ويتوسّط الصفحة */
+@media (min-width: 900px) {
+  .layout:has(#circles:empty) {
+    grid-template-columns: minmax(0, 640px);
+  }
+  .layout:has(#circles:empty) main {
+    grid-column: 1;
+  }
+}
