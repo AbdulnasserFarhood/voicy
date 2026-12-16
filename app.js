@@ -1,6 +1,6 @@
 import { extractTasks } from "./gemini.js";
 import {
-  saveRecording, getRecording, listRecordings, pruneOld, requestPersist
+  saveRecording, getRecording, listRecordings, pruneOld, requestPersist, deleteRecording
 } from "./storage.js";
 
 const MAX_BYTES = 14 * 1024 * 1024; // حد الطلب 20MB، وbase64 يزيد الحجم نحو الثلث
@@ -216,38 +216,105 @@ async function flushSave() {
   }
 }
 
-// ---------- الدوائر الجانبية ----------
+// لون الحد حسب أعلى أولوية في التسجيل
+const ACCENT = { high: "#b3261e", medium: "#8a5a00", low: "#2e6b3f", none: "#17594a" };
+const RANK = { high: 3, medium: 2, low: 1, none: 0 };
+
+function accentOf(tasks = []) {
+  const top = tasks.reduce((best, t) => (RANK[t.priority] ?? 0) > RANK[best] ? t.priority : best, "none");
+  return ACCENT[top];
+}
+
 function renderCircles(list) {
   const box = $("circles");
-  const ids = new Set(list.map(r => r.id));
+  const fresh = new Set(list.filter(r => !shownIds.has(r.id)).map(r => r.id));
 
   box.replaceChildren(...list.map(r => {
-    const time = new Date(r.createdAt).toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" });
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "circle" + (shownIds.has(r.id) ? "" : " fresh");
-    btn.dataset.id = r.id;
-    btn.title = r.transcript?.trim().slice(0, 60) || "تسجيل بلا نص";
-    btn.setAttribute("aria-label", `تسجيل الساعة ${time}`);
-    btn.textContent = time;
-    btn.addEventListener("click", () => openRecording(r.id));
-    return btn;
+    const d = new Date(r.createdAt);
+    const title = (r.transcript || "").trim().split(/\s+/).slice(0, 4).join(" ") || "تسجيل بدون نص";
+    const sub = d.toLocaleDateString("ar-LB", { day: "numeric", month: "short" }) + " · " +
+      d.toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" });
+    const n = r.tasks?.length || 0;
+
+    const card = make("div", { className: "rcard" + (fresh.has(r.id) ? " fresh" : "") });
+    card.dataset.id = r.id;
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `${title}، ${n} مهام`);
+    card.style.setProperty("--accent", accentOf(r.tasks));
+
+    const del = make("button", { type: "button", className: "rc-del", textContent: "×" });
+    del.setAttribute("aria-label", "احذف هذا التسجيل");
+    del.addEventListener("click", e => {
+      e.stopPropagation();
+      removeRecording(r.id, card);
+    });
+
+    card.append(
+      make("span", { className: "rc-accent" }),
+      make("strong", { className: "rc-title", textContent: title, dir: "auto" }),
+      make("span", { className: "rc-sub", textContent: sub }),
+      make("span", { className: "rc-meta", textContent: n ? `${n} ${n === 1 ? "مهمة" : "مهام"}` : "بدون مهام" }),
+      del
+    );
+
+    card.addEventListener("click", () => openRecording(r.id));
+    card.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openRecording(r.id);
+      }
+    });
+    return card;
   }));
 
-  shownIds = ids;
+  shownIds = new Set(list.map(r => r.id));
   highlightCircle();
 }
 
 function highlightCircle() {
-  document.querySelectorAll(".circle").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.id === current?.id);
+  document.querySelectorAll(".rcard").forEach(card => {
+    const on = card.dataset.id === current?.id;
+    card.classList.toggle("active", on);
+    card.setAttribute("aria-pressed", String(on));
   });
 }
 
-async function refreshHistory() {
-  const list = await listRecordings();
-  renderCircles(list);
-  return list;
+function clearView() {
+  current = null;
+  $("transcript").value = "";
+  $("tasks").replaceChildren();
+  updateCount();
+  highlightCircle();
+}
+
+async function removeRecording(id, card) {
+  const wasCurrent = current?.id === id;
+
+  if (wasCurrent) {
+    // نلغي أي حفظ معلّق حتى لا يُعاد حفظ التسجيل المحذوف
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  } else {
+    await flushSave();
+  }
+
+  card.classList.add("leaving");
+  await new Promise(r => setTimeout(r, 260));
+
+  try {
+    await deleteRecording(id);
+  } catch {
+    card.classList.remove("leaving");
+    return setStatus("تعذّر حذف التسجيل.", true);
+  }
+
+  const list = await refreshHistory();
+  if (wasCurrent) {
+    if (list.length) loadRecording(await getRecording(list[0].id));
+    else clearView();
+  }
+  setStatus("تم حذف التسجيل.");
 }
 
 async function openRecording(id) {
