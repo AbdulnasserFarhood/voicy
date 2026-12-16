@@ -1,6 +1,10 @@
 import { transcribeAudio } from "./gemini.js";
 
 const $ = id => document.getElementById(id);
+const EXT_MIME = {
+  opus: "audio/ogg", ogg: "audio/ogg", m4a: "audio/mp4", mp4: "audio/mp4",
+  mp3: "audio/mpeg", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac", webm: "audio/webm"
+};
 
 const clips = []; // { id, blob, url, createdAt, ext, transcript, state, error }
 let recorder = null;
@@ -71,19 +75,22 @@ $("record").addEventListener("click", async () => {
   }
 });
 
-// ---------- إدارة التسجيلات ----------
-function addClip(blob) {
-  clips.unshift({
-    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-    blob,
-    url: URL.createObjectURL(blob),
-    createdAt: new Date(),
-    ext: extFor(blob.type),
-    transcript: "",
-    state: "idle",   // idle | busy | done | error
-    error: ""
-  });
-  renderClips();
+// يحدد النوع الصحيح من الامتداد أولًا، لأن المتصفح قد يعطي نوعًا غير مدعوم
+function correctMime(file) {
+  const ext = (file.name || "").split(".").pop().toLowerCase();
+  if (EXT_MIME[ext]) return EXT_MIME[ext];
+  if (file.type.startsWith("audio/")) return file.type;
+  return "audio/ogg";
+}
+
+function addUploadedClip(file) {
+  const MAX = 14 * 1024 * 1024;
+  if (!file.size) return setStatus("الملف فارغ.", true);
+  if (file.size > MAX) return setStatus("الملف أكبر من 14 ميجابايت.", true);
+
+  const blob = new Blob([file], { type: correctMime(file) });
+  addClip(blob);
+  setStatus(`تمت إضافة الملف: ${file.name}`);
 }
 
 function removeClip(id) {
