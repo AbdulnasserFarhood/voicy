@@ -377,3 +377,110 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
   .tab { font-size: .9rem; padding: 8px 6px; }
   .task .fields .row { flex-direction: column; }
 }
+/* ===== بطاقات آخر التسجيلات ===== */
+.circles {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 8px 4px 12px;
+  scrollbar-width: none;
+}
+
+.rcard {
+  --accent: var(--brand);
+  position: relative;
+  flex: 0 0 auto;
+  width: 140px;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 30px 12px 12px;
+  background: #fff;
+  border: 1.5px solid var(--accent);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .06);
+  cursor: pointer;
+  overflow: hidden;
+  text-align: right;
+  transition: transform .25s var(--ease), box-shadow .25s var(--ease), background .25s;
+}
+.rcard:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0, 0, 0, .1); }
+.rcard:focus-visible { outline: 3px solid #7fb5a6; outline-offset: 2px; }
+.rcard.active {
+  background: color-mix(in srgb, var(--accent) 7%, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 18px rgba(0, 0, 0, .08);
+}
+
+.rc-accent {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 4px;
+  background: var(--accent);
+}
+.rc-title {
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rc-sub { font-size: .75rem; color: var(--muted); }
+.rc-meta { margin-top: auto; font-size: .75rem; font-weight: 600; color: var(--accent); }
+
+.rc-del {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+  opacity: 0;
+  transform: scale(.8);
+  transition: opacity .2s, transform .2s, background .2s, color .2s;
+}
+.rcard:hover .rc-del,
+.rcard:focus-within .rc-del,
+.rc-del:focus-visible { opacity: 1; transform: none; }
+.rc-del:hover { color: #fff; background: var(--danger); }
+@media (hover: none) {
+  .rc-del { opacity: 1; transform: none; }
+}
+
+/* الدخول والخروج */
+.rcard.fresh { animation: cardIn .55s var(--ease) backwards; }
+.rcard.leaving { animation: cardOut .26s ease forwards; pointer-events: none; }
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(14px) scale(.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cardOut {
+  to { opacity: 0; transform: scale(.85); }
+}
+
+/* الكمبيوتر: عمود على اليسار */
+@media (min-width: 900px) {
+  .layout { grid-template-columns: 150px minmax(0, 640px); }
+  .circles {
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    overflow-y: auto;
+    max-height: calc(100vh - 48px);
+    padding: 6px 4px;
+  }
+  .rcard { width: 100%; }
+}
