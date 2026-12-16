@@ -21,12 +21,12 @@
     <div class="row">
       <button id="record">ابدأ التسجيل</button>
       <button id="pick" class="secondary">ارفع ملفًا صوتيًا</button>
-      <input id="file" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav" hidden>
+      <input id="file" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.flac,.webm" hidden>
     </div>
     <audio id="player" controls hidden></audio>
     <button id="extract" disabled>استخرج المهام</button>
     <p class="note">عند الضغط يُرسل التسجيل إلى Google لتحليله.</p>
-    <p id="status" role="status" dir="auto"></p>
+    <p id="status" role="status" aria-live="polite" dir="auto"></p>
   </section>
 
   <div id="results" hidden>
@@ -34,8 +34,10 @@
       <h2>النص</h2>
       <textarea id="transcript" rows="3" dir="auto" aria-label="النص"></textarea>
     </section>
+
     <h2>المهام (<span id="count">0</span>)</h2>
     <div id="tasks"></div>
+
     <div class="row">
       <button id="add" class="secondary">أضف مهمة</button>
       <button id="copy">انسخ المهام</button>
