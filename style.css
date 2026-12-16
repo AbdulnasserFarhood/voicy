@@ -535,3 +535,20 @@ header h1 { margin: 4px 0 10px; }
 }
 .clip-del:hover { color: var(--danger); background: #fbeceb; }
 .clip audio { margin-bottom: 0; }
+/* ---------- تفريغ النص في صفحة الصوت ---------- */
+.clip-ex {
+  padding: 6px 10px;
+  font-size: .9rem;
+  background: var(--brand);
+  color: #fff;
+}
+.clip-ex:disabled { opacity: .6; }
+.clip .loader { margin: 10px 0 0; }
+.clip-err { color: var(--danger); font-size: .9rem; margin: 10px 0 0; }
+.clip-text {
+  margin-top: 10px;
+  min-height: 96px;
+  line-height: 1.9;
+  background: #fbfcfb;
+  resize: vertical;
+}
