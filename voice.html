@@ -22,6 +22,14 @@
 
   <section class="panel">
     <div class="rec-area">
+      <div class="upload-row">
+  <button id="pick" class="ghost">ارفع ملفًا صوتيًا</button>
+  <button id="shareHelp" class="ghost" type="button">مشاركة من واتساب</button>
+  <input id="file" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.flac,.webm" hidden>
+</div>
+<p id="shareTip" class="note" hidden>
+  من واتساب: اضغط الرسالة الصوتية ← مشاركة ← Voice2Do. (يعمل على أندرويد بعد تثبيت الموقع.)
+</p>
       <button id="record" class="rec-btn" aria-label="ابدأ التسجيل">
         <span class="rec-dot" aria-hidden="true"></span>
       </button>
