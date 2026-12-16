@@ -1,7 +1,11 @@
 import { extractTasks } from "./gemini.js";
+import {
+  saveRecording, getRecording, listRecordings, pruneOld, requestPersist
+} from "./storage.js";
 
 const MAX_BYTES = 14 * 1024 * 1024; // حد الطلب 20MB، وbase64 يزيد الحجم نحو الثلث
 const PRIORITY = { high: "عالية", medium: "متوسطة", low: "منخفضة", none: "بدون" };
+const STATUS = { new: "جديدة", doing: "جارية", done: "مكتملة" };
 const $ = id => document.getElementById(id);
 
 let audioBlob = null;
@@ -10,6 +14,15 @@ let recorder = null;
 let stream = null;
 let timer = null;
 let busy = false;
+
+let current = null;     // التسجيل المفتوح حاليًا
+let saveTimer = null;   // مؤقت الحفظ التلقائي
+let shownIds = new Set();
+
+const newId = () => (crypto.randomUUID
+  ? crypto.randomUUID()
+  : String(Date.now()) + Math.random().toString(16).slice(2));
+const newRecord = () => ({ id: newId(), createdAt: Date.now(), transcript: "", tasks: [] });
 
 // ---------- المفتاح ----------
 try { $("key").value = sessionStorage.getItem("gemini_key") || ""; } catch {}
@@ -56,7 +69,6 @@ function showTab(name) {
 
 tabs.forEach(tab => tab.addEventListener("click", () => showTab(tab.dataset.tab)));
 
-// التنقل بالأسهم لوحة المفاتيح
 document.querySelector(".tabs").addEventListener("keydown", e => {
   if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
   const i = tabs.indexOf(document.activeElement);
@@ -142,10 +154,12 @@ $("extract").addEventListener("click", async () => {
 
   try {
     const { transcript, tasks } = await extractTasks(audioBlob, key, setStatus);
-    $("transcript").value = transcript;
-    $("tasks").replaceChildren();
-    tasks.forEach(t => addTask(t));
-    updateCount();
+
+    await flushSave();
+    const rec = { id: newId(), createdAt: Date.now(), transcript, tasks };
+    loadRecording(rec);
+    await persist(); // يحفظ التسجيل الجديد ويحذف الأقدم
+
     showTab("tasks");
     setStatus(tasks.length
       ? "تم. اضغط على أي مهمة لمراجعتها أو تعديلها."
@@ -158,7 +172,108 @@ $("extract").addEventListener("click", async () => {
   }
 });
 
-// ---------- عرض المهام ----------
+// ---------- الحفظ ----------
+function collectTasks() {
+  return [...document.querySelectorAll(".task")].map(card => {
+    const v = n => card.querySelector(`[data-field="${n}"]`).value.trim();
+    return {
+      title: v("title"),
+      description: v("description"),
+      priority: v("priority") || "none",
+      status: v("status") || "new",
+      due_date: v("due_date") || null
+    };
+  });
+}
+
+async function persist() {
+  if (!current) return;
+  current.transcript = $("transcript").value;
+  current.tasks = collectTasks();
+  try {
+    await saveRecording(current);
+    await pruneOld();
+    await refreshHistory();
+  } catch {
+    setStatus("تعذّر الحفظ في هذا المتصفح. المهام معروضة لكنها لن تُحفظ.", true);
+  }
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    saveTimer = null;
+    await persist();
+  }, 400);
+}
+
+// يحفظ التعديلات المعلّقة قبل تغيير التسجيل المفتوح
+async function flushSave() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    await persist();
+  }
+}
+
+// ---------- الدوائر الجانبية ----------
+function renderCircles(list) {
+  const box = $("circles");
+  const ids = new Set(list.map(r => r.id));
+
+  box.replaceChildren(...list.map(r => {
+    const time = new Date(r.createdAt).toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" });
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "circle" + (shownIds.has(r.id) ? "" : " fresh");
+    btn.dataset.id = r.id;
+    btn.title = r.transcript?.trim().slice(0, 60) || "تسجيل بلا نص";
+    btn.setAttribute("aria-label", `تسجيل الساعة ${time}`);
+    btn.textContent = time;
+    btn.addEventListener("click", () => openRecording(r.id));
+    return btn;
+  }));
+
+  shownIds = ids;
+  highlightCircle();
+}
+
+function highlightCircle() {
+  document.querySelectorAll(".circle").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.id === current?.id);
+  });
+}
+
+async function refreshHistory() {
+  const list = await listRecordings();
+  renderCircles(list);
+  return list;
+}
+
+async function openRecording(id) {
+  await flushSave();
+  const rec = await getRecording(id);
+  if (!rec) return;
+  loadRecording(rec);
+  showTab("tasks");
+}
+
+// ---------- عرض التسجيل ----------
+function loadRecording(rec) {
+  current = {
+    id: rec.id,
+    createdAt: rec.createdAt,
+    transcript: rec.transcript || "",
+    tasks: rec.tasks || []
+  };
+  $("transcript").value = current.transcript;
+  $("tasks").replaceChildren();
+  current.tasks.forEach(t => addTask(t));
+  updateCount();
+  applyFilter();
+  highlightCircle();
+}
+
 function make(tag, props = {}) {
   return Object.assign(document.createElement(tag), props);
 }
@@ -173,30 +288,32 @@ function field(labelText, el, name, value) {
 
 function addTask(t = {}) {
   const card = make("details", { className: "task" });
-  card.setAttribute("name", "task"); // مهمة واحدة مفتوحة في كل مرة
+  card.setAttribute("name", "task");
 
   const title = make("input", { dir: "auto" });
   const desc = make("textarea", { dir: "auto", rows: 2 });
   const priority = make("select");
   for (const [value, text] of Object.entries(PRIORITY)) priority.append(new Option(text, value));
+  const status = make("select");
+  for (const [value, text] of Object.entries(STATUS)) status.append(new Option(text, value));
   const due = make("input", { type: "date" });
 
-  // السطر الظاهر دائمًا
   const name = make("span", { className: "name", dir: "auto" });
   const meta = make("span", { className: "meta" });
   const del = make("button", { type: "button", className: "delete", textContent: "×" });
   del.addEventListener("click", e => {
-    e.preventDefault(); // منع فتح المهمة عند الحذف
+    e.preventDefault();
     card.remove();
     updateCount();
+    scheduleSave();
   });
   const summary = make("summary");
   summary.append(name, meta, del);
 
-  // الحقول التي تظهر عند الفتح
   const row = make("div", { className: "row" });
   row.append(
     field("الأولوية", priority, "priority", t.priority || "none"),
+    field("الحالة", status, "status", t.status || "new"),
     field("الموعد", due, "due_date", t.due_date)
   );
   const fields = make("div", { className: "fields" });
@@ -213,6 +330,7 @@ function addTask(t = {}) {
 
     const parts = [];
     if (priority.value !== "none") parts.push(PRIORITY[priority.value]);
+    if (status.value !== "new") parts.push(STATUS[status.value]);
     if (due.value) {
       parts.push(new Date(due.value + "T00:00").toLocaleDateString("ar-LB", {
         weekday: "short", day: "numeric", month: "numeric"
@@ -222,8 +340,9 @@ function addTask(t = {}) {
     meta.className = `meta ${priority.value}`;
   };
 
-  fields.addEventListener("input", refresh);
-  fields.addEventListener("change", refresh);
+  const onEdit = () => { refresh(); scheduleSave(); };
+  fields.addEventListener("input", onEdit);
+  fields.addEventListener("change", onEdit);
   refresh();
 
   card.append(summary, fields);
@@ -231,12 +350,27 @@ function addTask(t = {}) {
   return { card, title };
 }
 
-$("add").addEventListener("click", () => {
+// فلترة المهام حسب الحالة
+function applyFilter() {
+  const value = $("filter").value;
+  document.querySelectorAll(".task").forEach(card => {
+    const status = card.querySelector('[data-field="status"]').value;
+    card.hidden = value !== "all" && status !== value;
+  });
+}
+
+$("filter").addEventListener("change", applyFilter);
+
+$("transcript").addEventListener("input", scheduleSave);
+
+$("add").addEventListener("click", async () => {
+  if (!current) loadRecording(newRecord());
   showTab("tasks");
   const { card, title } = addTask();
   updateCount();
   card.open = true;
   title.focus();
+  scheduleSave();
 });
 
 // ---------- النسخ ----------
@@ -247,6 +381,7 @@ function taskToLine(card) {
 
   const extra = [];
   if (v("priority") !== "none") extra.push(`الأولوية: ${PRIORITY[v("priority")]}`);
+  if (v("status") !== "new") extra.push(`الحالة: ${STATUS[v("status")]}`);
   if (v("due_date")) extra.push(`الموعد: ${v("due_date")}`);
 
   const description = v("description");
@@ -268,4 +403,16 @@ $("copy").addEventListener("click", async () => {
   }
 });
 
-refreshButtons();
+// ---------- بدء التشغيل ----------
+async function init() {
+  requestPersist();
+  try {
+    const list = await refreshHistory();
+    if (list.length) loadRecording(await getRecording(list[0].id));
+  } catch {
+    // التخزين غير متاح: يعمل التطبيق بدون حفظ
+  }
+  refreshButtons();
+}
+
+init();
