@@ -201,6 +201,10 @@ function buildPrompt() {
   return `Today is ${weekday}, ${today}.
 Transcribe this recording, then extract the tasks in it.
 - It may be in Arabic (any dialect), English, or a mix. Transcribe it as spoken; do not translate.
+- The speaker is most likely Lebanese. Expect everyday household, shopping and work requests.
+- Listen closely to similar-sounding words and short sounds such as "م" / "ن" and "لل" / "ال". If a phrase sounds odd, consider which similar-sounding phrase makes sense, but never replace words that are clearly spoken.
+- "بدنا", "بدي", "لازمنا" or "ناقصنا" followed by an item means the item is needed: make a task to buy it. Example: "بدنا معطر للأرض" becomes the task "شراء معطر للأرض". Followed by a verb, it means do that action: "بدنا ننضف الأرض" becomes "تنظيف الأرض".
+- If you are unsure of a key word, write "كلمة غير مؤكدة: ..." in the description.
 - Write each task in the language of the recording, with a short title that starts with the action.
 - Put names, places, amounts and times of day in the description. Use "" if there are none.
 - Make one task per separate action. Do not invent tasks. If there are none, return an empty array.
