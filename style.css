@@ -552,3 +552,6 @@ header h1 { margin: 4px 0 10px; }
   background: #fbfcfb;
   resize: vertical;
 }
+.upload-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+.upload-row button { font-size: .95rem; }
+#shareTip { text-align: center; font-size: .85rem; margin-top: 10px; }
