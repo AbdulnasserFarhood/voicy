@@ -173,3 +173,37 @@ function renderClips() {
   $("listPanel").hidden = clips.length === 0;
   $("clips").replaceChildren(...clips.map(clipElement));
 }
+// ---------- رفع ملف صوتي ----------
+$("pick").addEventListener("click", () => $("file").click());
+
+$("file").addEventListener("change", e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (file) addUploadedClip(file);
+});
+
+$("shareHelp").addEventListener("click", () => {
+  $("shareTip").hidden = !$("shareTip").hidden;
+});
+
+function addUploadedClip(file) {
+  const MAX = 14 * 1024 * 1024;
+  if (!file.size) return setStatus("الملف فارغ.", true);
+  if (file.size > MAX) return setStatus("الملف أكبر من 14 ميجابايت.", true);
+
+  const blob = file.slice(0, file.size, file.type || "audio/ogg");
+  addClip(blob);
+  setStatus(`تمت إضافة الملف: ${file.name}`);
+}
+
+// ---------- استقبال الملف من قائمة المشاركة ----------
+// يعمل عندما يُثبَّت الموقع كتطبيق ويُختار من قائمة المشاركة
+const params = new URLSearchParams(location.search);
+if ("launchQueue" in window) {
+  launchQueue.setConsumer(async launchParams => {
+    for (const handle of launchParams.files || []) {
+      const file = await handle.getFile();
+      addUploadedClip(file);
+    }
+  });
+}
