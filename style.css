@@ -493,3 +493,45 @@ audio { width: 100%; margin-bottom: 12px; border-radius: 10px; }
     grid-column: 1;
   }
 }
+/* ---------- التنقل بين الصفحات ---------- */
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+header h1 { margin: 4px 0 10px; }
+.pages { display: flex; gap: 6px; margin-bottom: 16px; }
+.pages a {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: .9rem;
+}
+.pages a[aria-current="page"] { background: var(--brand); color: #fff; }
+
+/* ---------- قائمة التسجيلات في صفحة الصوت ---------- */
+.clips { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 12px; }
+.clip {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff;
+  animation: fadeUp .35s var(--ease) both;
+}
+.clip-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.clip-head strong { flex: 1; font-weight: 600; }
+.clip-head .link {
+  color: var(--brand);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: .9rem;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+}
+.clip-del {
+  background: none;
+  color: var(--muted);
+  padding: 6px 10px;
+  font-size: .9rem;
+}
+.clip-del:hover { color: var(--danger); background: #fbeceb; }
+.clip audio { margin-bottom: 0; }
