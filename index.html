@@ -11,63 +11,81 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <header>
-    <h1>Voice2Do</h1>
+<div class="layout">
 
-    <details class="key-box" id="keyBox">
-      <summary>🔑 مفتاح Gemini API</summary>
-      <div class="key-body">
-        <label>المفتاح
-          <input id="key" type="password" autocomplete="off" dir="ltr" placeholder="AIza...">
-        </label>
-        <p class="note">يبقى المفتاح في هذا التبويب فقط ويُحذف عند إغلاقه.</p>
-      </div>
-    </details>
-  </header>
+  <aside class="history" aria-label="آخر التسجيلات">
+    <div id="circles" class="circles"></div>
+  </aside>
 
-  <nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
-    <button role="tab" class="tab" id="tab-record" data-tab="record" aria-controls="panel-record" aria-selected="true" tabindex="0">التسجيل</button>
-    <button role="tab" class="tab" id="tab-tasks" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1">
-      المهام <span class="badge" id="count">0</span>
-    </button>
-    <button role="tab" class="tab" id="tab-text" data-tab="text" aria-controls="panel-text" aria-selected="false" tabindex="-1">النص</button>
-  </nav>
+  <main>
+    <header>
+      <h1>Voice2Do</h1>
 
-  <p id="status" role="status" aria-live="polite"></p>
+      <details class="key-box" id="keyBox">
+        <summary>🔑 مفتاح Gemini API</summary>
+        <div class="key-body">
+          <label>المفتاح
+            <input id="key" type="password" autocomplete="off" dir="ltr" placeholder="AIza...">
+          </label>
+          <p class="note">يبقى المفتاح في هذا التبويب فقط ويُحذف عند إغلاقه.</p>
+        </div>
+      </details>
+    </header>
 
-  <section class="panel" id="panel-record" role="tabpanel" aria-labelledby="tab-record">
-    <div class="rec-area">
-      <button id="record" class="rec-btn" aria-label="ابدأ التسجيل">
-        <span class="rec-dot" aria-hidden="true"></span>
+    <nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
+      <button role="tab" class="tab" id="tab-record" data-tab="record" aria-controls="panel-record" aria-selected="true" tabindex="0">التسجيل</button>
+      <button role="tab" class="tab" id="tab-tasks" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1">
+        المهام <span class="badge" id="count">0</span>
       </button>
-      <p id="recLabel" class="rec-label">اضغط للتسجيل</p>
-    </div>
+      <button role="tab" class="tab" id="tab-text" data-tab="text" aria-controls="panel-text" aria-selected="false" tabindex="-1">النص</button>
+    </nav>
 
-    <div class="center">
-      <button id="pick" class="ghost">ارفع ملفًا صوتيًا</button>
-      <input id="file" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.flac,.webm" hidden>
-    </div>
+    <p id="status" role="status" aria-live="polite"></p>
 
-    <audio id="player" controls hidden></audio>
+    <section class="panel" id="panel-record" role="tabpanel" aria-labelledby="tab-record">
+      <div class="rec-area">
+        <button id="record" class="rec-btn" aria-label="ابدأ التسجيل">
+          <span class="rec-dot" aria-hidden="true"></span>
+        </button>
+        <p id="recLabel" class="rec-label">اضغط للتسجيل</p>
+      </div>
 
-    <button id="extract" class="primary wide" disabled>استخرج المهام</button>
-    <div id="loader" class="loader" hidden></div>
-    <p class="note">عند الضغط يُرسل التسجيل إلى Google لتحليله.</p>
-  </section>
+      <div class="center">
+        <button id="pick" class="ghost">ارفع ملفًا صوتيًا</button>
+        <input id="file" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.flac,.webm" hidden>
+      </div>
 
-  <section class="panel" id="panel-tasks" role="tabpanel" aria-labelledby="tab-tasks" hidden>
-    <div id="tasks"></div>
-    <div class="actions">
-      <button id="add" class="ghost">أضف مهمة</button>
-      <button id="copy" class="primary">انسخ المهام</button>
-    </div>
-  </section>
+      <audio id="player" controls hidden></audio>
 
-  <section class="panel" id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
-    <textarea id="transcript" rows="6" dir="auto" aria-label="النص" placeholder="سيظهر النص هنا بعد التفريغ"></textarea>
-  </section>
-</main>
+      <button id="extract" class="primary wide" disabled>استخرج المهام</button>
+      <div id="loader" class="loader" hidden></div>
+      <p class="note">عند الضغط يُرسل التسجيل إلى Google لتحليله.</p>
+    </section>
+
+    <section class="panel" id="panel-tasks" role="tabpanel" aria-labelledby="tab-tasks" hidden>
+      <div class="toolbar">
+        <label class="filter-label">عرض:
+          <select id="filter">
+            <option value="all">الكل</option>
+            <option value="new">جديدة</option>
+            <option value="doing">جارية</option>
+            <option value="done">مكتملة</option>
+          </select>
+        </label>
+      </div>
+      <div id="tasks"></div>
+      <div class="actions">
+        <button id="add" class="ghost">أضف مهمة</button>
+        <button id="copy" class="primary">انسخ المهام</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
+      <textarea id="transcript" rows="6" dir="auto" aria-label="النص" placeholder="سيظهر النص هنا بعد التفريغ"></textarea>
+    </section>
+  </main>
+
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
