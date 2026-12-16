@@ -17,7 +17,7 @@ $("key").addEventListener("input", () => {
   try { sessionStorage.setItem("gemini_key", $("key").value.trim()); } catch {}
 });
 
-// ---------- أدوات الحالة ----------
+// ---------- الحالة والأزرار ----------
 function setStatus(text, isError = false) {
   $("status").textContent = text;
   $("status").classList.toggle("error", isError);
@@ -25,14 +25,46 @@ function setStatus(text, isError = false) {
 
 function refreshButtons() {
   const recording = recorder?.state === "recording";
-  $("extract").disabled = busy || recording || !audioBlob;
-  $("pick").disabled = busy || recording;
   $("record").disabled = busy;
+  $("pick").disabled = busy || recording;
+  $("extract").disabled = busy || recording || !audioBlob;
+  $("loader").hidden = !busy;
+}
+
+function setRecordingUI(on, label) {
+  const btn = $("record");
+  btn.classList.toggle("recording", on);
+  btn.setAttribute("aria-label", on ? "أوقف التسجيل" : "ابدأ التسجيل");
+  $("recLabel").textContent = label;
 }
 
 function updateCount() {
   $("count").textContent = document.querySelectorAll(".task").length;
 }
+
+// ---------- التبويبات ----------
+const tabs = [...document.querySelectorAll(".tab")];
+
+function showTab(name) {
+  for (const tab of tabs) {
+    const on = tab.dataset.tab === name;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    $(`panel-${tab.dataset.tab}`).hidden = !on;
+  }
+}
+
+tabs.forEach(tab => tab.addEventListener("click", () => showTab(tab.dataset.tab)));
+
+// التنقل بالأسهم لوحة المفاتيح
+document.querySelector(".tabs").addEventListener("keydown", e => {
+  if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const i = tabs.indexOf(document.activeElement);
+  if (i === -1) return;
+  const next = tabs[(i + (e.key === "ArrowLeft" ? 1 : -1) + tabs.length) % tabs.length];
+  next.focus();
+  showTab(next.dataset.tab);
+});
 
 // ---------- الصوت ----------
 function setAudio(blob) {
@@ -55,7 +87,6 @@ $("record").addEventListener("click", async () => {
     return setStatus("التسجيل يحتاج متصفحًا حديثًا وصفحة HTTPS.", true);
   }
 
-  $("record").disabled = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const chunks = [];
@@ -65,8 +96,7 @@ $("record").addEventListener("click", async () => {
     recorder.onstop = () => {
       clearInterval(timer);
       stream.getTracks().forEach(t => t.stop());
-      $("record").textContent = "ابدأ التسجيل";
-      $("record").classList.remove("recording");
+      setRecordingUI(false, "تم التسجيل. اضغط لإعادته.");
       setAudio(new Blob(chunks, { type: recorder.mimeType }));
       refreshButtons();
     };
@@ -74,14 +104,12 @@ $("record").addEventListener("click", async () => {
     const started = Date.now();
     const tick = () => {
       const s = Math.floor((Date.now() - started) / 1000);
-      setStatus(`جارٍ التسجيل ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
+      setRecordingUI(true, `جارٍ التسجيل ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
     };
     recorder.start();
     tick();
     timer = setInterval(tick, 500);
-
-    $("record").textContent = "أوقف التسجيل";
-    $("record").classList.add("recording");
+    setStatus("");
   } catch (e) {
     stream?.getTracks().forEach(t => t.stop());
     setStatus(e.name === "NotAllowedError"
@@ -103,6 +131,7 @@ $("file").addEventListener("change", e => {
 $("extract").addEventListener("click", async () => {
   const key = $("key").value.trim();
   if (!key) {
+    $("keyBox").open = true;
     setStatus("أدخل مفتاح Gemini API أولًا.", true);
     return $("key").focus();
   }
@@ -117,7 +146,7 @@ $("extract").addEventListener("click", async () => {
     $("tasks").replaceChildren();
     tasks.forEach(t => addTask(t));
     updateCount();
-    $("results").hidden = false;
+    showTab("tasks");
     setStatus(tasks.length
       ? "تم. اضغط على أي مهمة لمراجعتها أو تعديلها."
       : "لم أجد مهام واضحة في التسجيل.");
@@ -146,7 +175,6 @@ function addTask(t = {}) {
   const card = make("details", { className: "task" });
   card.setAttribute("name", "task"); // مهمة واحدة مفتوحة في كل مرة
 
-  // الحقول
   const title = make("input", { dir: "auto" });
   const desc = make("textarea", { dir: "auto", rows: 2 });
   const priority = make("select");
@@ -204,7 +232,7 @@ function addTask(t = {}) {
 }
 
 $("add").addEventListener("click", () => {
-  $("results").hidden = false;
+  showTab("tasks");
   const { card, title } = addTask();
   updateCount();
   card.open = true;
@@ -239,3 +267,5 @@ $("copy").addEventListener("click", async () => {
     setStatus("تعذّر النسخ من هذا المتصفح.", true);
   }
 });
+
+refreshButtons();
