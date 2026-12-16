@@ -50,6 +50,10 @@ function setRecordingUI(on, label) {
 }
 
 function updateCount() {
+  const badge = $("count");
+badge.classList.remove("bump");
+void badge.offsetWidth; // إعادة تشغيل الأنيميشن
+badge.classList.add("bump");
   $("count").textContent = document.querySelectorAll(".task").length;
   applyFilter();
 }
