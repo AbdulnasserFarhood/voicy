@@ -21,6 +21,7 @@ export async function takeSharedFiles() {
   const files = [];
   for (const req of await cache.keys()) {
     const res = await cache.match(req);
+    if (!res) continue;
     const name = decodeURIComponent(res.headers.get("x-file-name") || "audio");
     files.push(new File([await res.blob()], name, { type: res.headers.get("content-type") || "" }));
     await cache.delete(req);
