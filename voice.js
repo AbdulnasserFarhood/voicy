@@ -1,6 +1,8 @@
+import { transcribeAudio } from "./gemini.js";
+
 const $ = id => document.getElementById(id);
 
-const clips = []; // كل عنصر: { id, url, createdAt, ext }
+const clips = []; // { id, blob, url, createdAt, ext, transcript, state, error }
 let recorder = null;
 let stream = null;
 let timer = null;
@@ -27,6 +29,7 @@ function formatTime(totalSeconds) {
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
+// ---------- التسجيل ----------
 $("record").addEventListener("click", async () => {
   if (recorder?.state === "recording") return recorder.stop();
 
@@ -66,12 +69,17 @@ $("record").addEventListener("click", async () => {
   }
 });
 
+// ---------- إدارة التسجيلات ----------
 function addClip(blob) {
   clips.unshift({
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    blob,
     url: URL.createObjectURL(blob),
     createdAt: new Date(),
-    ext: extFor(blob.type)
+    ext: extFor(blob.type),
+    transcript: "",
+    state: "idle",   // idle | busy | done | error
+    error: ""
   });
   renderClips();
 }
@@ -84,39 +92,84 @@ function removeClip(id) {
   renderClips();
 }
 
+// ---------- التفريغ ----------
+async function transcribeClip(id) {
+  const c = clips.find(x => x.id === id);
+  if (!c || c.state === "busy") return;
+
+  const key = (sessionStorage.getItem("gemini_key") || "").trim();
+  if (!key) {
+    c.state = "error";
+    c.error = "أدخل مفتاح Gemini في الصفحة الرئيسية أولًا، ثم ارجع إلى هنا.";
+    return renderClips();
+  }
+
+  c.state = "busy";
+  c.error = "";
+  renderClips();
+
+  try {
+    c.transcript = await transcribeAudio(c.blob, key, msg => setStatus(msg));
+    c.state = "done";
+    setStatus(c.transcript ? "تم استخراج النص." : "لم يُسمع كلام واضح في التسجيل.");
+  } catch (e) {
+    c.state = "error";
+    c.error = e instanceof TypeError ? "تعذّر الاتصال. تحقق من الإنترنت." : e.message;
+  }
+  renderClips();
+}
+
+// ---------- العرض ----------
+function make(tag, props = {}) {
+  return Object.assign(document.createElement(tag), props);
+}
+
+function clipElement(c) {
+  const li = make("li", { className: "clip" });
+
+  const head = make("div", { className: "clip-head" });
+  const time = make("strong", {
+    textContent: c.createdAt.toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" })
+  });
+
+  const extract = make("button", {
+    type: "button",
+    className: "clip-ex",
+    disabled: c.state === "busy",
+    textContent: c.state === "busy" ? "جارٍ الاستخراج…" : (c.transcript ? "أعد الاستخراج" : "استخرج النص")
+  });
+  extract.addEventListener("click", () => transcribeClip(c.id));
+
+  const dl = make("a", {
+    className: "link",
+    href: c.url,
+    download: `voice-${c.createdAt.getTime()}.${c.ext}`,
+    textContent: "تحميل"
+  });
+
+  const del = make("button", { type: "button", className: "clip-del", textContent: "حذف" });
+  del.addEventListener("click", () => removeClip(c.id));
+
+  head.append(time, extract, dl, del);
+
+  const audio = make("audio", { controls: true, preload: "metadata", src: c.url });
+  li.append(head, audio);
+
+  if (c.state === "busy") {
+    li.append(make("div", { className: "loader" }));
+  } else if (c.state === "error") {
+    li.append(make("p", { className: "clip-err", textContent: c.error }));
+  } else if (c.state === "done") {
+    const area = make("textarea", { className: "clip-text", dir: "auto", rows: 4, value: c.transcript });
+    area.setAttribute("aria-label", "النص المستخرج");
+    area.addEventListener("input", () => { c.transcript = area.value; });
+    li.append(area);
+  }
+
+  return li;
+}
+
 function renderClips() {
   $("listPanel").hidden = clips.length === 0;
-
-  $("clips").replaceChildren(...clips.map(c => {
-    const li = document.createElement("li");
-    li.className = "clip";
-
-    const head = document.createElement("div");
-    head.className = "clip-head";
-
-    const time = document.createElement("strong");
-    time.textContent = c.createdAt.toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" });
-
-    const dl = document.createElement("a");
-    dl.className = "link";
-    dl.href = c.url;
-    dl.download = `voice-${c.createdAt.getTime()}.${c.ext}`;
-    dl.textContent = "تحميل";
-
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "clip-del";
-    del.textContent = "حذف";
-    del.addEventListener("click", () => removeClip(c.id));
-
-    head.append(time, dl, del);
-
-    const audio = document.createElement("audio");
-    audio.controls = true;
-    audio.preload = "metadata";
-    audio.src = c.url;
-
-    li.append(head, audio);
-    return li;
-  }));
+  $("clips").replaceChildren(...clips.map(clipElement));
 }
